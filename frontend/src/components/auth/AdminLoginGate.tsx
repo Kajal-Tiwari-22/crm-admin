@@ -51,7 +51,7 @@ export default function AdminLoginGate({ children }: { children: React.ReactNode
             MOTORSHANDILYA <span className="text-emerald-400">EV CRM</span>
           </h1>
           <p className="text-slate-400 text-sm mt-1.5 font-medium">
-            Owned and managed by Deen Dayak Tiwari
+            Owned and managed by Deen Dayal Tiwari
           </p>
         </div>
 

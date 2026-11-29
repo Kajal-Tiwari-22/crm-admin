@@ -241,13 +241,18 @@ export function parseCSV(content: string): string[][] {
   return rows;
 }
 
-export function parseCSVRecords<T extends { id: string }>(content: string, sample?: T): T[] {
+export function parseCSVRecords<T extends { id: string }>(
+  content: string,
+  sample?: T,
+  options: { createId?: (rowNumber: number) => string } = {}
+): T[] {
   const rows = parseCSV(content);
   if (rows.length < 2) throw new Error('The CSV must include a header and at least one record.');
 
   const [headers, ...dataRows] = rows;
   const normalizeHeader = (header: string) => header.toLowerCase().replace(/[^a-z0-9]/g, '');
-  if (!headers.some(header => normalizeHeader(header) === 'id')) {
+  const idIndex = headers.findIndex(header => normalizeHeader(header) === 'id');
+  if (idIndex < 0 && !options.createId) {
     throw new Error('The CSV must include the id column from the module export.');
   }
 
@@ -263,10 +268,11 @@ export function parseCSVRecords<T extends { id: string }>(content: string, sampl
     'total', 'unitcost', 'unitprice', 'servicenumber'
   ]);
   const recordId = (row: string[], rowNumber: number): string => {
-    const idIndex = headers.findIndex(header => normalizeHeader(header) === 'id');
-    const id = (row[idIndex] || '').trim();
-    if (!id) throw new Error(`Row ${rowNumber}: id is required. Export the module CSV first to get valid record IDs.`);
-    return id;
+    const id = (idIndex < 0 ? '' : row[idIndex] || '').trim();
+    if (id) return id;
+    const generatedId = options.createId?.(rowNumber);
+    if (generatedId) return generatedId;
+    throw new Error(`Row ${rowNumber}: id is required. Export the module CSV first to get valid record IDs.`);
   };
 
   return dataRows.map((row, rowIndex) => {

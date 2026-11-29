@@ -249,7 +249,7 @@ export function CRMProvider({ children }: { children: ReactNode }) {
   const skipNextPush = useRef(false);
   const [hasLoadedFromServer, setHasLoadedFromServer] = useState(false);
   const [currentRole, setCurrentRole] = useState<StaffRole>('Owner');
-  const [adminName, setAdminName] = useState('Deen Dayak Tiwari');
+  const [adminName, setAdminName] = useState('Deen Dayal Tiwari');
   const router = useRouter();
   const [activeTab, setActiveTabState] = useState<string>('dashboard');
 
@@ -291,7 +291,7 @@ export function CRMProvider({ children }: { children: ReactNode }) {
       if (!response.ok || !result.success) {
         return { success: false, message: result.message || 'Sign in failed.' };
       }
-      setAdminName(result.user?.name || 'Deen Dayak Tiwari');
+      setAdminName(result.user?.name || 'Deen Dayal Tiwari');
       setIsAuthenticated(true);
       return { success: true };
     } catch (error) {
@@ -327,7 +327,7 @@ export function CRMProvider({ children }: { children: ReactNode }) {
       })
       .then(result => {
         if (mounted) {
-          setAdminName(result.user?.name || 'Deen Dayak Tiwari');
+          setAdminName(result.user?.name || 'Deen Dayal Tiwari');
           setIsAuthenticated(true);
         }
       })

@@ -90,8 +90,45 @@ export default function ModuleDataTransfer() {
         return importModuleRecords('emiSchedules', parseCSVRecords<EMISchedule>(content, emiSchedules[0]));
       case 'reminders':
         return importModuleRecords('reminders', parseCSVRecords<Reminder>(content, reminders[0]));
-      case 'leads':
-        return importModuleRecords('leads', parseCSVRecords<Lead>(content, leads[0]));
+      case 'leads': {
+        const usedIds = new Set(leads.map(lead => lead.id));
+        let generatedIdSequence = 0;
+        const importedLeads = parseCSVRecords<Lead>(content, leads[0], {
+          createId: () => {
+            let id = '';
+            do {
+              id = `lead-${Date.now()}-${generatedIdSequence++}`;
+            } while (usedIds.has(id));
+            usedIds.add(id);
+            return id;
+          }
+        });
+
+        const usedLeadCodes = new Set([
+          ...leads.map(lead => lead.leadCode),
+          ...importedLeads.map(lead => lead.leadCode.trim()).filter(Boolean)
+        ]);
+        let nextLeadCode = leads.reduce((max, lead) => {
+          const match = /^LEAD-(\d+)$/i.exec(lead.leadCode);
+          return match ? Math.max(max, Number(match[1])) : max;
+        }, 100);
+        const recordsWithMetadata = importedLeads.map(lead => {
+          let leadCode = typeof lead.leadCode === 'string' ? lead.leadCode.trim() : '';
+          if (!leadCode) {
+            do {
+              leadCode = `LEAD-${++nextLeadCode}`;
+            } while (usedLeadCodes.has(leadCode));
+            usedLeadCodes.add(leadCode);
+          }
+          return {
+            ...lead,
+            leadCode,
+            createdAt: lead.createdAt || new Date().toISOString()
+          };
+        });
+
+        return importModuleRecords('leads', recordsWithMetadata);
+      }
       case 'spareParts':
         return importModuleRecords('spareParts', parseCSVRecords<SparePart>(content, spareParts[0]));
       case 'suppliers':
@@ -154,7 +191,7 @@ export default function ModuleDataTransfer() {
         </p>
         <p className="mt-0.5 text-[11px] text-slate-500">
           {csvConfig
-            ? `CSV import adds records and skips IDs already in the CRM.${csvConfig.exportInPage ? " Use this module's Export CSV button to download records." : ''}`
+            ? `CSV import adds records and skips IDs already in the CRM.${route === 'leads' ? ' Lead IDs and codes are generated when omitted.' : ''}${csvConfig.exportInPage ? " Use this module's Export CSV button to download records." : ''}`
             : 'Download or restore a complete JSON backup.'}
         </p>
         {route === 'suppliers' && (

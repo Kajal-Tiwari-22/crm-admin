@@ -78,7 +78,7 @@ export default function Sidebar() {
             <h1 className="text-base font-black text-slate-900 tracking-tight leading-none">
               MotorSHANDILYA <span className="text-amber-500">CRM</span>
             </h1>
-            <p className="text-[11px] font-medium text-slate-400 mt-1">Deen Dayak Tiwari · EV Showroom</p>
+            <p className="text-[11px] font-medium text-slate-400 mt-1">Deen Dayal Tiwari · EV Showroom</p>
           </div>
         </div>
       </div>
