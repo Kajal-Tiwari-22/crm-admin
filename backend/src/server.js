@@ -409,7 +409,10 @@ app.post('/api/sync-push', async (req, res) => {
     }
     if (localDb.leads && Array.isArray(localDb.leads)) {
       for (const l of localDb.leads) {
-        await Lead.findOneAndUpdate({ id: l.id }, l, { upsert: true, new: true });
+        const leadData = { ...l };
+        delete leadData._id;
+        delete leadData.__v;
+        await Lead.findOneAndUpdate({ id: l.id }, leadData, { upsert: true, new: true });
       }
     }
     if (localDb.spareParts && Array.isArray(localDb.spareParts)) {
@@ -1888,6 +1891,19 @@ app.put('/api/leads/:id', async (req, res) => {
     io.emit('db_update', { collection: 'leads', action: 'update', data: updated });
     await broadcastFullSync();
     res.json({ success: true, data: updated });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+app.delete('/api/leads/:id', async (req, res) => {
+  try {
+    const deleted = await Lead.findOneAndDelete({ id: req.params.id });
+    if (!deleted) return res.status(404).json({ success: false, message: 'Lead not found.' });
+
+    io.emit('db_update', { collection: 'leads', action: 'delete', data: { id: deleted.id } });
+    await broadcastFullSync();
+    res.json({ success: true });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }

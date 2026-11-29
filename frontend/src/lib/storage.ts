@@ -244,7 +244,10 @@ export function parseCSV(content: string): string[][] {
 export function parseCSVRecords<T extends { id: string }>(
   content: string,
   sample?: T,
-  options: { createId?: (rowNumber: number) => string } = {}
+  options: {
+    createId?: (rowNumber: number) => string;
+    headerAliases?: Record<string, string>;
+  } = {}
 ): T[] {
   const rows = parseCSV(content);
   if (rows.length < 2) throw new Error('The CSV must include a header and at least one record.');
@@ -281,8 +284,9 @@ export function parseCSVRecords<T extends { id: string }>(
       const rawValue = row[columnIndex] ?? '';
       if (!rawValue.trim()) return;
 
-      const sampleValue = sample ? Reflect.get(sample, header) : undefined;
-      const normalizedHeader = normalizeHeader(header);
+      const recordHeader = options.headerAliases?.[normalizeHeader(header)] || header;
+      const sampleValue = sample ? Reflect.get(sample, recordHeader) : undefined;
+      const normalizedHeader = normalizeHeader(recordHeader);
       let value: unknown = rawValue;
 
       if (normalizedHeader === 'servicenumber' && rawValue.trim().toLowerCase() === 'paid') {
@@ -310,7 +314,7 @@ export function parseCSVRecords<T extends { id: string }>(
         }
       }
 
-      record[header] = value;
+      record[recordHeader] = value;
     });
 
     record.id = recordId(row, rowIndex + 2);

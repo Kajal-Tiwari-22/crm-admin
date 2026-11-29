@@ -13,29 +13,37 @@ import {
   Phone,
   CheckCircle2,
   ArrowRight,
-  X
+  X,
+  Pencil,
+  Trash2
 } from 'lucide-react';
 
+type LeadFormValues = Omit<Lead, 'id' | 'createdAt'>;
+
+const createEmptyLeadForm = (): LeadFormValues => ({
+  leadCode: '',
+  name: '',
+  phone: '',
+  email: '',
+  interestedModel: 'Ather 450X',
+  source: 'Walk-in',
+  status: 'New',
+  assignedStaff: 'Sneha Dixit',
+  testRideDate: '',
+  followUpDate: new Date().toISOString().slice(0, 10),
+  budget: 145000,
+  notes: ''
+});
+
 export default function LeadsView() {
-  const { leads, createLead, updateLeadStatus, convertLeadToCustomer, setActiveTab } = useCRM();
+  const { leads, createLead, updateLead, updateLeadStatus, deleteLead, convertLeadToCustomer, setActiveTab } = useCRM();
 
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedStatus, setSelectedStatus] = useState<string>('All');
   const [isAddLeadOpen, setIsAddLeadOpen] = useState(false);
-
-  const [newLeadForm, setNewLeadForm] = useState({
-    name: '',
-    phone: '',
-    email: '',
-    interestedModel: 'Ather 450X',
-    source: 'Walk-in' as Lead['source'],
-    status: 'New' as Lead['status'],
-    assignedStaff: 'Sneha Dixit',
-    testRideDate: '',
-    followUpDate: new Date().toISOString().slice(0, 10),
-    budget: 145000,
-    notes: ''
-  });
+  const [editingLead, setEditingLead] = useState<Lead | null>(null);
+  const [leadForm, setLeadForm] = useState<LeadFormValues>(createEmptyLeadForm);
+  const [actionError, setActionError] = useState('');
 
   const filteredLeads = leads.filter(l => {
     const matchesSearch =
@@ -50,23 +58,56 @@ export default function LeadsView() {
 
   const handleAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newLeadForm.name || !newLeadForm.phone) return;
+    if (!leadForm.name.trim() || !leadForm.phone.trim()) return;
 
-    createLead(newLeadForm);
+    createLead(leadForm);
     setIsAddLeadOpen(false);
-    setNewLeadForm({
-      name: '',
-      phone: '',
-      email: '',
-      interestedModel: 'Ather 450X',
-      source: 'Walk-in',
-      status: 'New',
-      assignedStaff: 'Sneha Dixit',
-      testRideDate: '',
-      followUpDate: new Date().toISOString().slice(0, 10),
-      budget: 145000,
-      notes: ''
+    setLeadForm(createEmptyLeadForm());
+  };
+
+  const openEditLead = (lead: Lead) => {
+    setActionError('');
+    setEditingLead(lead);
+    setLeadForm({
+      leadCode: lead.leadCode,
+      name: lead.name,
+      phone: lead.phone,
+      email: lead.email,
+      interestedModel: lead.interestedModel,
+      source: lead.source,
+      status: lead.status,
+      assignedStaff: lead.assignedStaff,
+      testRideDate: lead.testRideDate || '',
+      followUpDate: lead.followUpDate || '',
+      budget: lead.budget ?? 0,
+      notes: lead.notes
     });
+  };
+
+  const handleEditSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingLead || !leadForm.name.trim() || !leadForm.phone.trim()) return;
+
+    updateLead(editingLead.id, leadForm);
+    setEditingLead(null);
+    setLeadForm(createEmptyLeadForm());
+  };
+
+  const closeLeadForm = () => {
+    setIsAddLeadOpen(false);
+    setEditingLead(null);
+    setLeadForm(createEmptyLeadForm());
+  };
+
+  const handleDelete = async (lead: Lead) => {
+    if (!window.confirm(`Delete the lead for ${lead.name}? This cannot be undone.`)) return;
+    setActionError('');
+    try {
+      const result = await deleteLead(lead.id);
+      if (!result.success) setActionError(result.message);
+    } catch (error) {
+      setActionError(error instanceof Error ? error.message : 'Could not delete lead.');
+    }
   };
 
   const handleConvert = (leadId: string) => {
@@ -114,7 +155,12 @@ export default function LeadsView() {
             Export CSV
           </button>
           <button
-            onClick={() => setIsAddLeadOpen(true)}
+            onClick={() => {
+              setActionError('');
+              setEditingLead(null);
+              setLeadForm(createEmptyLeadForm());
+              setIsAddLeadOpen(true);
+            }}
             className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-md shadow-blue-500/20 transition cursor-pointer"
           >
             <Plus className="h-4 w-4" />
@@ -152,6 +198,12 @@ export default function LeadsView() {
         </div>
       </div>
 
+      {actionError && (
+        <p role="alert" className="rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+          {actionError}
+        </p>
+      )}
+
       {/* Leads Table */}
       <div className="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
@@ -165,6 +217,7 @@ export default function LeadsView() {
                 <th className="p-3.5 text-center">Status</th>
                 <th className="p-3.5">Notes</th>
                 <th className="p-3.5 text-center">Conversion</th>
+                <th className="p-3.5 text-center">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -219,6 +272,26 @@ export default function LeadsView() {
                       <span className="text-[11px] text-emerald-700 font-bold">Converted ✓</span>
                     )}
                   </td>
+                  <td className="p-3.5">
+                    <div className="flex items-center justify-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => openEditLead(lead)}
+                        aria-label={`Edit ${lead.name}`}
+                        className="rounded-lg p-2 text-blue-700 hover:bg-blue-50"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(lead)}
+                        aria-label={`Delete ${lead.name}`}
+                        className="rounded-lg p-2 text-rose-700 hover:bg-rose-50"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -226,73 +299,94 @@ export default function LeadsView() {
         </div>
       </div>
 
-      {/* Add Lead Modal */}
-      {isAddLeadOpen && (
+      {(isAddLeadOpen || editingLead) && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs">
-          <div className="relative w-full max-w-lg rounded-2xl bg-white shadow-2xl p-6">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <h3 className="font-bold text-slate-900 text-sm">Register Walk-in / Digital Lead</h3>
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="lead-form-title"
+            className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 id="lead-form-title" className="text-sm font-bold text-slate-900">
+                {editingLead ? 'Edit Lead Details' : 'Register Walk-in / Digital Lead'}
+              </h3>
               <button
-                onClick={() => setIsAddLeadOpen(false)}
+                type="button"
+                onClick={closeLeadForm}
+                aria-label="Close lead form"
                 className="rounded-lg p-1 text-slate-400 hover:bg-slate-100"
               >
                 <X className="h-5 w-5" />
               </button>
             </div>
 
-            <form onSubmit={handleAddSubmit} className="mt-4 space-y-3 text-xs">
+            <form onSubmit={editingLead ? handleEditSubmit : handleAddSubmit} className="mt-4 space-y-3 text-xs">
+              {editingLead && (
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-700">Lead Code</label>
+                  <input
+                    type="text"
+                    required
+                    value={leadForm.leadCode}
+                    onChange={event => setLeadForm({ ...leadForm, leadCode: event.target.value })}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5"
+                  />
+                </div>
+              )}
+
               <div>
-                <label className="font-semibold text-slate-700 block mb-1">Customer / Lead Name *</label>
+                <label className="mb-1 block font-semibold text-slate-700">Customer / Lead Name *</label>
                 <input
                   type="text"
                   required
-                  value={newLeadForm.name}
-                  onChange={(e) => setNewLeadForm({ ...newLeadForm, name: e.target.value })}
-                  className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl"
+                  value={leadForm.name}
+                  onChange={event => setLeadForm({ ...leadForm, name: event.target.value })}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5"
                   placeholder="e.g. Ananya Roy"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-semibold text-slate-700 block mb-1">Phone Number *</label>
+                  <label className="mb-1 block font-semibold text-slate-700">Phone Number *</label>
                   <input
                     type="text"
                     required
-                    value={newLeadForm.phone}
-                    onChange={(e) => setNewLeadForm({ ...newLeadForm, phone: e.target.value })}
-                    className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl"
+                    value={leadForm.phone}
+                    onChange={event => setLeadForm({ ...leadForm, phone: event.target.value })}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5"
                     placeholder="+91 98XXX XXXXX"
                   />
                 </div>
                 <div>
-                  <label className="font-semibold text-slate-700 block mb-1">Email</label>
+                  <label className="mb-1 block font-semibold text-slate-700">Email</label>
                   <input
                     type="email"
-                    value={newLeadForm.email}
-                    onChange={(e) => setNewLeadForm({ ...newLeadForm, email: e.target.value })}
-                    className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl"
+                    value={leadForm.email}
+                    onChange={event => setLeadForm({ ...leadForm, email: event.target.value })}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-semibold text-slate-700 block mb-1">Interested Model</label>
+                  <label className="mb-1 block font-semibold text-slate-700">Interested Model</label>
                   <input
                     type="text"
-                    value={newLeadForm.interestedModel}
-                    onChange={(e) => setNewLeadForm({ ...newLeadForm, interestedModel: e.target.value })}
-                    className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl"
+                    value={leadForm.interestedModel}
+                    onChange={event => setLeadForm({ ...leadForm, interestedModel: event.target.value })}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5"
                     placeholder="e.g. TVS iQube ST, Ather Rizta"
                   />
                 </div>
                 <div>
-                  <label className="font-semibold text-slate-700 block mb-1">Lead Source</label>
+                  <label className="mb-1 block font-semibold text-slate-700">Lead Source</label>
                   <select
-                    value={newLeadForm.source}
-                    onChange={(e) => setNewLeadForm({ ...newLeadForm, source: e.target.value as any })}
-                    className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl"
+                    value={leadForm.source}
+                    onChange={event => setLeadForm({ ...leadForm, source: event.target.value as Lead['source'] })}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5"
                   >
                     <option value="Walk-in">Walk-in Showroom</option>
                     <option value="Phone Enquiry">Phone Enquiry</option>
@@ -305,49 +399,86 @@ export default function LeadsView() {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-semibold text-slate-700 block mb-1">Test Ride Slot (Optional)</label>
+                  <label className="mb-1 block font-semibold text-slate-700">Assigned Staff</label>
                   <input
-                    type="datetime-local"
-                    value={newLeadForm.testRideDate}
-                    onChange={(e) => setNewLeadForm({ ...newLeadForm, testRideDate: e.target.value })}
-                    className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl"
+                    type="text"
+                    value={leadForm.assignedStaff}
+                    onChange={event => setLeadForm({ ...leadForm, assignedStaff: event.target.value })}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5"
                   />
                 </div>
                 <div>
-                  <label className="font-semibold text-slate-700 block mb-1">Estimated Budget (₹)</label>
+                  <label className="mb-1 block font-semibold text-slate-700">Status</label>
+                  <select
+                    value={leadForm.status}
+                    onChange={event => setLeadForm({ ...leadForm, status: event.target.value as Lead['status'] })}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5"
+                  >
+                    <option value="New">New</option>
+                    <option value="Test Ride Booked">Test Ride Booked</option>
+                    <option value="Follow-up">Follow-up</option>
+                    <option value="Converted">Converted</option>
+                    <option value="Lost">Lost</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-700">Test Ride Slot</label>
                   <input
-                    type="number"
-                    value={newLeadForm.budget}
-                    onChange={(e) => setNewLeadForm({ ...newLeadForm, budget: Number(e.target.value) })}
-                    className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl font-mono"
+                    type="datetime-local"
+                    value={leadForm.testRideDate || ''}
+                    onChange={event => setLeadForm({ ...leadForm, testRideDate: event.target.value })}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-semibold text-slate-700">Follow-up Date</label>
+                  <input
+                    type="date"
+                    value={leadForm.followUpDate || ''}
+                    onChange={event => setLeadForm({ ...leadForm, followUpDate: event.target.value })}
+                    className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="font-semibold text-slate-700 block mb-1">Customer Discussion Notes</label>
-                <textarea
-                  rows={2}
-                  value={newLeadForm.notes}
-                  onChange={(e) => setNewLeadForm({ ...newLeadForm, notes: e.target.value })}
-                  className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl"
-                  placeholder="e.g. Wants test ride with spouse; comparing battery range with Honda Activa."
+                <label className="mb-1 block font-semibold text-slate-700">Estimated Budget (₹)</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={leadForm.budget ?? ''}
+                  onChange={event => setLeadForm({ ...leadForm, budget: Number(event.target.value) })}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5 font-mono"
                 />
               </div>
 
-              <div className="pt-3 border-t border-slate-100 flex justify-end gap-2">
+              <div>
+                <label className="mb-1 block font-semibold text-slate-700">Customer Discussion Notes</label>
+                <textarea
+                  rows={3}
+                  value={leadForm.notes}
+                  onChange={event => setLeadForm({ ...leadForm, notes: event.target.value })}
+                  className="w-full rounded-xl border border-slate-200 bg-slate-50 p-2.5"
+                  placeholder="e.g. Wants a test ride; comparing battery range."
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
                 <button
                   type="button"
-                  onClick={() => setIsAddLeadOpen(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 text-slate-600"
+                  onClick={closeLeadForm}
+                  className="rounded-xl border border-slate-200 px-4 py-2 text-slate-600"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold"
+                  className="rounded-xl bg-blue-600 px-4 py-2 font-bold text-white hover:bg-blue-700"
                 >
-                  Save Lead Record
+                  {editingLead ? 'Update Lead' : 'Save Lead Record'}
                 </button>
               </div>
             </form>

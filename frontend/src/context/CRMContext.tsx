@@ -161,7 +161,9 @@ interface CRMContextType {
   dismissReminder: (reminderId: string) => void;
 
   createLead: (lead: Omit<Lead, 'id' | 'createdAt' | 'leadCode'>) => void;
+  updateLead: (leadId: string, updates: Omit<Lead, 'id' | 'createdAt'>) => void;
   updateLeadStatus: (leadId: string, status: Lead['status'], notes?: string) => void;
+  deleteLead: (leadId: string) => Promise<{ success: boolean; message: string }>;
   convertLeadToCustomer: (leadId: string) => Customer | null;
 
   addSparePart: (part: Omit<SparePart, 'id'>) => void;
@@ -392,6 +394,11 @@ export function CRMProvider({ children }: { children: ReactNode }) {
               if (action === 'create') return { ...prev, reminders: [data, ...prev.reminders.filter(r => r.id !== data.id)] };
               if (action === 'update') return { ...prev, reminders: prev.reminders.map(r => r.id === data.id ? data : r) };
               if (action === 'delete') return { ...prev, reminders: prev.reminders.filter(r => r.id !== data.id) };
+            }
+            if (collection === 'leads') {
+              if (action === 'create') return { ...prev, leads: [data, ...prev.leads.filter(lead => lead.id !== data.id)] };
+              if (action === 'update') return { ...prev, leads: prev.leads.map(lead => lead.id === data.id ? data : lead) };
+              if (action === 'delete') return { ...prev, leads: prev.leads.filter(lead => lead.id !== data.id) };
             }
             if (collection === 'sales' && action === 'create') {
               return { ...prev, sales: [data, ...prev.sales.filter(s => s.id !== data.id)] };
@@ -1241,6 +1248,14 @@ export function CRMProvider({ children }: { children: ReactNode }) {
     addAuditLog('CREATE_LEAD', 'Leads', `Added lead for ${newLead.name} (${newLead.interestedModel})`);
   };
 
+  const updateLead = (leadId: string, updates: Omit<Lead, 'id' | 'createdAt'>) => {
+    setDb(prev => prev ? {
+      ...prev,
+      leads: prev.leads.map(lead => lead.id === leadId ? { ...lead, ...updates } : lead)
+    } : prev);
+    addAuditLog('UPDATE_LEAD', 'Leads', `Updated lead ${leadId}`);
+  };
+
   const updateLeadStatus = (leadId: string, status: Lead['status'], notes?: string) => {
     setDb(prev => {
       if (!prev) return prev;
@@ -1254,6 +1269,21 @@ export function CRMProvider({ children }: { children: ReactNode }) {
       };
     });
     addAuditLog('UPDATE_LEAD', 'Leads', `Lead ${leadId} status updated to ${status}`);
+  };
+
+  const deleteLead = async (leadId: string): Promise<{ success: boolean; message: string }> => {
+    const response = await fetch(`/api/leads/${encodeURIComponent(leadId)}`, {
+      method: 'DELETE',
+      credentials: 'include'
+    });
+    const result = await response.json();
+    if (!response.ok || !result.success) {
+      return { success: false, message: result.message || 'Could not delete lead.' };
+    }
+
+    setDb(prev => prev ? { ...prev, leads: prev.leads.filter(lead => lead.id !== leadId) } : prev);
+    addAuditLog('DELETE_LEAD', 'Leads', `Deleted lead ${leadId}`);
+    return { success: true, message: 'Lead deleted successfully.' };
   };
 
   const convertLeadToCustomer = (leadId: string): Customer | null => {
@@ -1621,7 +1651,9 @@ export function CRMProvider({ children }: { children: ReactNode }) {
         dismissReminder,
 
         createLead,
+        updateLead,
         updateLeadStatus,
+        deleteLead,
         convertLeadToCustomer,
 
         addSparePart,

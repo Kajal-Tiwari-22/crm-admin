@@ -94,6 +94,16 @@ export default function ModuleDataTransfer() {
         const usedIds = new Set(leads.map(lead => lead.id));
         let generatedIdSequence = 0;
         const importedLeads = parseCSVRecords<Lead>(content, leads[0], {
+          headerAliases: {
+            phnno: 'phone',
+            phoneno: 'phone',
+            phonenumber: 'phone',
+            mobile: 'phone',
+            mobileno: 'phone',
+            mobilenumber: 'phone',
+            contactno: 'phone',
+            contactnumber: 'phone'
+          },
           createId: () => {
             let id = '';
             do {
@@ -106,7 +116,9 @@ export default function ModuleDataTransfer() {
 
         const usedLeadCodes = new Set([
           ...leads.map(lead => lead.leadCode),
-          ...importedLeads.map(lead => lead.leadCode.trim()).filter(Boolean)
+          ...importedLeads
+            .map(lead => typeof lead.leadCode === 'string' ? lead.leadCode.trim() : '')
+            .filter(Boolean)
         ]);
         let nextLeadCode = leads.reduce((max, lead) => {
           const match = /^LEAD-(\d+)$/i.exec(lead.leadCode);
