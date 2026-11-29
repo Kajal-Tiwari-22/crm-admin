@@ -384,6 +384,7 @@ app.post('/api/sync-push', async (req, res) => {
         for (const field of ['deliveryStatus', 'deliveryDate', 'registrationNumber', 'deliveryChecklist', 'uploadedInvoiceFile', 'handoverNotes']) {
           if (s[field] !== undefined) updates[field] = s[field];
         }
+        if (Object.keys(updates).length === 0) continue;
         await Sale.findOneAndUpdate({ id: s.id }, updates, { new: true });
       }
     }
@@ -409,9 +410,9 @@ app.post('/api/sync-push', async (req, res) => {
     }
     if (localDb.leads && Array.isArray(localDb.leads)) {
       for (const l of localDb.leads) {
-        const leadData = { ...l };
-        delete leadData._id;
-        delete leadData.__v;
+        const leadData = Object.fromEntries(
+          Object.entries(l).filter(([field]) => field.trim() && field !== '_id' && field !== '__v')
+        );
         await Lead.findOneAndUpdate({ id: l.id }, leadData, { upsert: true, new: true });
       }
     }
@@ -1867,6 +1868,91 @@ app.delete('/api/reminders/:id', async (req, res) => {
 app.get('/api/leads', async (req, res) => {
   const leads = await Lead.find().sort({ createdAt: -1 });
   res.json(leads);
+});
+
+app.post('/api/leads/import', async (req, res) => {
+  try {
+    if (!Array.isArray(req.body.leads) || req.body.leads.length === 0) {
+      return res.status(400).json({ success: false, message: 'No leads provided for import.' });
+    }
+
+    const fieldAliases = {
+      id: 'id',
+      leadcode: 'leadCode',
+      name: 'name',
+      customername: 'name',
+      customersname: 'name',
+      leadname: 'name',
+      phone: 'phone',
+      phnno: 'phone',
+      phoneno: 'phone',
+      phonenumber: 'phone',
+      mobile: 'phone',
+      mobileno: 'phone',
+      mobilenumber: 'phone',
+      contactno: 'phone',
+      contactnumber: 'phone',
+      email: 'email',
+      interestedmodel: 'interestedModel',
+      budgetrange: 'budgetRange',
+      source: 'source',
+      status: 'status',
+      followupdate: 'followUpDate',
+      notes: 'notes',
+      assignedstaff: 'assignedStaff',
+      testridedate: 'testRideDate',
+      budget: 'budget',
+      createdat: 'createdAt'
+    };
+    const leadCount = await Lead.countDocuments();
+    const leads = req.body.leads.map((lead, index) => {
+      if (!lead || typeof lead !== 'object' || Array.isArray(lead)) {
+        throw new Error('Each imported lead must be a record.');
+      }
+
+      const leadData = {};
+      for (const [field, value] of Object.entries(lead)) {
+        const normalizedField = field.toLowerCase().replace(/[^a-z0-9]/g, '');
+        const mappedField = fieldAliases[normalizedField];
+        if (mappedField && value !== null && value !== undefined && value !== '') {
+          leadData[mappedField] = value;
+        }
+      }
+
+      leadData.id = String(leadData.id || `lead-${crypto.randomUUID()}`).trim();
+      leadData.name = String(leadData.name || '').trim();
+      leadData.phone = String(leadData.phone || '').trim();
+      if (!leadData.name || !leadData.phone) {
+        return null;
+      }
+      leadData.leadCode = String(leadData.leadCode || `LEAD-${101 + leadCount + index}`).trim();
+      leadData.createdAt = leadData.createdAt || new Date().toISOString();
+      return leadData;
+    });
+
+    const invalidRow = leads.findIndex(lead => !lead);
+    if (invalidRow !== -1) {
+      return res.status(400).json({
+        success: false,
+        message: `Imported lead row ${invalidRow + 1} must include a name and phone number.`
+      });
+    }
+
+    await Lead.bulkWrite(leads.map(lead => ({
+      updateOne: {
+        filter: { id: lead.id },
+        update: { $setOnInsert: lead },
+        upsert: true
+      }
+    })));
+
+    const importedLeads = await Lead.find({ id: { $in: leads.map(lead => lead.id) } });
+    await broadcastFullSync();
+    return res.json({ success: true, data: importedLeads });
+  } catch (err) {
+    console.error('[Leads] CSV import failed:', err);
+    return res.status(500).json({ success: false, message: err.message });
+  }
 });
 
 app.post('/api/leads', async (req, res) => {

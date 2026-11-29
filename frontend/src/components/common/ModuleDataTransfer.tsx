@@ -95,6 +95,9 @@ export default function ModuleDataTransfer() {
         let generatedIdSequence = 0;
         const importedLeads = parseCSVRecords<Lead>(content, leads[0], {
           headerAliases: {
+            customername: 'name',
+            customersname: 'name',
+            leadname: 'name',
             phnno: 'phone',
             phoneno: 'phone',
             phonenumber: 'phone',

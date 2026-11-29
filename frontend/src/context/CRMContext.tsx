@@ -1438,9 +1438,22 @@ export function CRMProvider({ children }: { children: ReactNode }) {
       ...db,
       [collection]: [...existingRecords, ...newRecords]
     } as CRMDatabase;
-    const syncResult = await pushDatabaseToMongoDB(updatedDatabase);
-    if (!syncResult.success) {
-      return { success: false, message: `Import was not saved: ${syncResult.message}` };
+    if (collection === 'leads') {
+      const response = await fetch(`${API_BASE}/leads/import`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ leads: newRecords })
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) {
+        return { success: false, message: `Import was not saved: ${result.message || 'The server could not save the leads.'}` };
+      }
+    } else {
+      const syncResult = await pushDatabaseToMongoDB(updatedDatabase);
+      if (!syncResult.success) {
+        return { success: false, message: `Import was not saved: ${syncResult.message}` };
+      }
     }
 
     skipNextPush.current = true;

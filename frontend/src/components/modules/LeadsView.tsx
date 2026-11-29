@@ -40,6 +40,7 @@ export default function LeadsView() {
 
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedStatus, setSelectedStatus] = useState<string>('All');
+  const [currentPage, setCurrentPage] = useState(1);
   const [isAddLeadOpen, setIsAddLeadOpen] = useState(false);
   const [editingLead, setEditingLead] = useState<Lead | null>(null);
   const [leadForm, setLeadForm] = useState<LeadFormValues>(createEmptyLeadForm);
@@ -55,6 +56,12 @@ export default function LeadsView() {
     const matchesStatus = selectedStatus === 'All' ? true : l.status === selectedStatus;
     return matchesSearch && matchesStatus;
   });
+  const pageSize = 10;
+  const pageCount = Math.max(1, Math.ceil(filteredLeads.length / pageSize));
+  const activePage = Math.min(currentPage, pageCount);
+  const paginatedLeads = filteredLeads.slice((activePage - 1) * pageSize, activePage * pageSize);
+  const firstLeadNumber = filteredLeads.length ? (activePage - 1) * pageSize + 1 : 0;
+  const lastLeadNumber = Math.min(activePage * pageSize, filteredLeads.length);
 
   const handleAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -177,7 +184,10 @@ export default function LeadsView() {
             type="text"
             placeholder="Search lead name, phone, model..."
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setCurrentPage(1);
+            }}
             className="w-full pl-9 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-800 placeholder-slate-400 focus:outline-hidden focus:border-blue-500 transition"
           />
         </div>
@@ -185,7 +195,10 @@ export default function LeadsView() {
         <div className="flex items-center gap-2 text-xs">
           <select
             value={selectedStatus}
-            onChange={(e) => setSelectedStatus(e.target.value)}
+            onChange={(e) => {
+              setSelectedStatus(e.target.value);
+              setCurrentPage(1);
+            }}
             className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl font-medium text-slate-700"
           >
             <option value="All">All Pipeline Stages</option>
@@ -221,7 +234,7 @@ export default function LeadsView() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
-              {filteredLeads.map((lead) => (
+              {paginatedLeads.map((lead) => (
                 <tr key={lead.id} className="hover:bg-slate-50/70 transition">
                   <td className="p-3.5">
                     <div className="font-bold text-slate-900">{lead.name}</div>
@@ -296,6 +309,32 @@ export default function LeadsView() {
               ))}
             </tbody>
           </table>
+        </div>
+        <div className="flex flex-col gap-3 border-t border-slate-100 px-4 py-3 text-xs sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-slate-500">
+            Showing {firstLeadNumber}-{lastLeadNumber} of {filteredLeads.length} leads
+          </p>
+          <div className="flex items-center justify-between gap-2 sm:justify-end">
+            <button
+              type="button"
+              onClick={() => setCurrentPage(activePage - 1)}
+              disabled={activePage === 1}
+              className="rounded-lg border border-slate-200 px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Previous
+            </button>
+            <span className="min-w-16 text-center text-slate-600">
+              Page {activePage} of {pageCount}
+            </span>
+            <button
+              type="button"
+              onClick={() => setCurrentPage(activePage + 1)}
+              disabled={activePage === pageCount}
+              className="rounded-lg border border-slate-200 px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Next
+            </button>
+          </div>
         </div>
       </div>
 
