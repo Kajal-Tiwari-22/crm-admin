@@ -121,7 +121,7 @@ async function broadcastFullSync() {
       settings: settings || seedData.initialSettings,
       staff: [{
         id: 'admin',
-        name: process.env.ADMIN_NAME || 'Deen Dayak Tiwari',
+        name: process.env.ADMIN_NAME || 'Deen Dayal Tiwari',
         email: (process.env.ADMIN_EMAIL || '').trim().toLowerCase(),
         role: 'Owner',
         phone: '',
@@ -277,7 +277,7 @@ app.get('/api/all', async (req, res) => {
         settings: settings || seedData.initialSettings,
         staff: [{
           id: 'admin',
-          name: process.env.ADMIN_NAME || 'Deen Dayak Tiwari',
+          name: process.env.ADMIN_NAME || 'Deen Dayal Tiwari',
           email: (process.env.ADMIN_EMAIL || '').trim().toLowerCase(),
           role: 'Owner',
           phone: '',
@@ -1359,7 +1359,7 @@ app.post('/api/customer-sales', async (req, res) => {
         deliveryDate: saleData.deliveryDate || saleData.saleDate,
         registrationNumber: saleData.registrationNumber || '',
         insurancePolicyNumber: saleData.insurancePolicyNumber || '',
-        salespersonName: process.env.ADMIN_NAME || 'Deen Dayak Tiwari',
+        salespersonName: process.env.ADMIN_NAME || 'Deen Dayal Tiwari',
         deliveryChecklist: saleData.deliveryChecklist || {},
         handoverNotes: saleData.handoverNotes || '',
         createdAt: new Date().toISOString()
@@ -1467,7 +1467,7 @@ app.post('/api/customer-sales', async (req, res) => {
       await AuditLog.create([{
         id: `aud-${crypto.randomUUID()}`,
         timestamp: new Date().toISOString(),
-        userName: process.env.ADMIN_NAME || 'Deen Dayak Tiwari',
+        userName: process.env.ADMIN_NAME || 'Deen Dayal Tiwari',
         userRole: 'Owner',
         action: 'RECORD_CUSTOMER_SALE',
         module: 'Sales',
